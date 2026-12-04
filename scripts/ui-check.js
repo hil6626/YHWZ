@@ -12,7 +12,7 @@ const CHROME = process.env.CHROME_PATH || (process.platform === 'win32'
   : 'chromium');
 const PORT = 9400 + Math.floor(Math.random() * 300);
 const BASE = process.env.BASE_URL || process.argv[2] || 'http://127.0.0.1:8080';
-const OUT = path.join(__dirname, '..', '_shots');
+const OUT = process.env.SHOTS_DIR || path.join(__dirname, '..', '_shots');
 const PROFILE = path.join(require('node:os').tmpdir(), 'yl-cdp-' + Date.now());
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -323,6 +323,22 @@ class CDP {
     check('显示不可提现提示', /cannot be withdrawn/.test(auth.notice), auth.notice.slice(0, 60));
     await cdp.shot('10-member-login.png');
 
+    await cdp.send('Page.navigate', { url: BASE + '/member/register' });
+    await sleep(900);
+    const signup = await cdp.evaluate(`(() => {
+      const form = document.getElementById('memberRegisterForm');
+      return {
+        form: !!form,
+        inviteRequired: !!form && form.elements.inviteCode.required,
+        captchaRequired: !!form && form.elements.captchaAnswer.required,
+        captchaLoaded: !!document.querySelector('[data-captcha-prompt]') && document.querySelector('[data-captcha-prompt]').textContent.startsWith('What is ') && document.querySelector('[data-captcha-prompt]').textContent.endsWith('?'),
+        english: !/[一-龯]/.test(document.body.innerText)
+      };
+    })()`);
+    check('注册要求邀请码、验证码且页面为英文', signup.form && signup.inviteRequired && signup.captchaRequired && signup.captchaLoaded && signup.english, JSON.stringify(signup));
+
+    await cdp.send('Page.navigate', { url: BASE + '/member/login' });
+    await sleep(900);
     const mlogin = await cdp.evaluate(`fetch('/api/member/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({username:'demo001',password:'88888888'})}).then(r=>r.json())`);
     check('会员接口登录成功', mlogin.ok === true, JSON.stringify(mlogin).slice(0, 160));
 
@@ -333,14 +349,46 @@ class CDP {
       sub: (document.querySelector('.profile-sub') || {}).textContent || '',
       points: Number((document.querySelector('.profile-points b') || {}).textContent || 0),
       tabs: document.querySelectorAll('.account-tab').length,
+      activationCategories: document.querySelectorAll('[data-activation-category]').length,
+      activationImages: document.querySelectorAll('.activation-category img').length,
       rows: document.querySelectorAll('[data-panel="points"] tbody tr').length,
+      english: !/[一-龯]/.test(document.body.innerText),
+      submitText: (document.querySelector('#activationGiftForm button[type="submit"]') || {}).textContent || '',
       hasLogout: !!document.getElementById('memberLogout')
     }))()`);
     check('「我的」展示会员编号', /U\d{6}/.test(account.sub), account.sub);
     check('「我的」展示积分余额', account.points > 0, String(account.points));
-    check('三个面板 tab 渲染', account.tabs === 3, String(account.tabs));
+    check('四个面板 tab 渲染', account.tabs === 4, String(account.tabs));
+    check('四个激活类别方块渲染', account.activationCategories === 4, String(account.activationCategories));
+    check('每个激活类别都有配图', account.activationImages === 4, String(account.activationImages));
+    check('会员页面显示为英文', account.english === true, JSON.stringify(account));
     check('积分明细有记录', account.rows >= 1, String(account.rows));
     await cdp.shot('11-member-account.png');
+
+    const activation = await cdp.evaluate(`(() => {
+      document.querySelector('[data-tab="activation"]').click();
+      const category = document.querySelector('[data-activation-category]');
+      if (category) category.click();
+      const general = document.querySelector('[data-activation-rating="average"]');
+      if (general) general.click();
+      const other = document.querySelector('[data-activation-rating="other"]');
+      if (other) other.click();
+      const form = document.getElementById('activationGiftForm');
+      return {
+        panelActive: document.querySelector('[data-panel="activation"]').classList.contains('is-active'),
+        formVisible: !!form && !form.hidden,
+        ratings: document.querySelectorAll('[data-activation-rating]').length,
+        selectedRatings: document.querySelectorAll('[data-activation-rating][aria-pressed="true"]').length,
+        otherVisible: !!document.querySelector('[data-activation-other]') && !document.querySelector('[data-activation-other]').hidden,
+        timeId: (document.querySelector('[data-time-id]') || {}).textContent || '',
+        countdown: (document.querySelector('[data-time-remaining]') || {}).textContent || ''
+      };
+    })()`);
+    check('激活类别可选且展示四种评价', activation.panelActive && activation.formVisible && activation.ratings === 4, JSON.stringify(activation));
+    check('评价支持多选', activation.selectedRatings === 2, JSON.stringify(activation));
+    check('激活按钮仅显示 Submit', account.submitText.trim() === 'Submit', account.submitText);
+    check('选择“其他”显示说明输入框', activation.otherVisible === true);
+    check('TimeID 和五分钟倒计时已显示', Number(activation.timeId) > 0 && /^\d{2}:\d{2}$/.test(activation.countdown), JSON.stringify(activation));
 
     await cdp.evaluate(`document.querySelector('[data-tab="settings"]').click()`);
     await sleep(700);

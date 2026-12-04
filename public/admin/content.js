@@ -803,8 +803,8 @@
         '<option value="1"' + (String(s.member_register_open || '1') === '1' ? ' selected' : '') + '>开放（访客可自行注册）</option>' +
         '<option value="0"' + (String(s.member_register_open || '1') === '0' ? ' selected' : '') + '>关闭（仅管理员开通）</option>' +
         '</select></div>' +
-        f('support_url', '在线客服地址', { full: true, placeholder: 'https://你的客服系统地址' , hint: '填 https 链接，前台「在线客服」页会以 iframe 嵌入' }) +
-        f('live_url', '直播间地址', { full: true, placeholder: 'https://直播页地址', hint: '填 https 链接；平台禁止 iframe 时需换成其嵌入地址' }) +
+        f('support_url', '在线客服地址', { full: true, placeholder: 'https://你的客服系统地址' , hint: '填 https 链接，访客点击 Support 后会跳转到该地址' }) +
+        f('live_url', '直播间地址', { full: true, placeholder: 'https://直播页地址', hint: '填 https 链接；会员点击 Live 后会跳转到此地址' }) +
         f('member_notice', '会员页提示语', { type: 'textarea', full: true, rows: 2, hint: '显示在登录页与「我的」顶部，建议写明积分用途与限制' }) +
         '</div></div>' +
 

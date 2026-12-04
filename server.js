@@ -42,6 +42,16 @@ function contentType(file) {
   return MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
 }
 
+function httpsRedirectTarget(value) {
+  try {
+    const target = new URL(String(value || '').trim());
+    if (target.protocol !== 'https:' || !target.hostname || target.username || target.password) return null;
+    return target.href;
+  } catch (_) {
+    return null;
+  }
+}
+
 function safeJoin(base, target) {
   const p = path.normalize(path.join(base, target));
   if (!p.startsWith(base)) return null;
@@ -190,11 +200,23 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (pathname === '/support') {
+        const supportTarget = httpsRedirectTarget(settings.support_url);
+        if (supportTarget) {
+          res.writeHead(302, { Location: supportTarget });
+          res.end();
+          return;
+        }
         sendHtml(res, site.renderSupport(settings, member));
         return;
       }
 
       if (pathname === '/live') {
+        const liveTarget = httpsRedirectTarget(settings.live_url);
+        if (liveTarget) {
+          res.writeHead(302, { Location: liveTarget });
+          res.end();
+          return;
+        }
         sendHtml(res, site.renderLive(settings, member));
         return;
       }
@@ -235,7 +257,32 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`[youjian] listening on http://${HOST}:${PORT}  (admin: /admin)`);
   console.log(`[youjian] data dir: ${DATA_DIR}`);
+  settleActivationRounds();
+  scheduleActivationRoundSettlement();
 });
+
+function settleActivationRounds() {
+  try {
+    const result = memberLib.settleDueActivationRounds();
+    for (const request of result.settled) {
+      console.info(`[activation-round] settled request #${request.id}, TimeID ${request.cycleId}, returned ${request.rewardPoints} points`);
+    }
+    for (const failure of result.failures) {
+      console.error(`[activation-round] failed to settle request #${failure.id}`, failure.error);
+    }
+  } catch (error) {
+    console.error('[activation-round] failed to process due requests', error);
+  }
+}
+
+function scheduleActivationRoundSettlement() {
+  const cycleMs = memberLib.ACTIVATION_CYCLE_MS;
+  const delay = cycleMs - (Date.now() % cycleMs) + 10;
+  setTimeout(() => {
+    settleActivationRounds();
+    scheduleActivationRoundSettlement();
+  }, delay);
+}
 
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
 process.on('SIGINT', () => server.close(() => process.exit(0)));

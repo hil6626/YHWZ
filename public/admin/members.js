@@ -139,6 +139,7 @@
       var mem = r.member;
       var points = r.points || [];
       var actions = r.actions || [];
+      var activationRequests = r.activationRequests || [];
       var head = '<div class="member-detail-head">' +
         '<div class="member-detail-avatar">' + esc((mem.nickname || mem.username).slice(0, 1)) + '</div>' +
         '<div style="flex:1"><h3 style="margin:0 0 4px">' + esc(mem.nickname || mem.username) + ' ' + statusBadge(mem) + '</h3>' +
@@ -159,11 +160,29 @@
         { label: '说明', render: function (x) { return esc(x.detail) + '<div class="small muted">' + esc(x.ip || '') + '</div>'; } }
       ], actions, { emptyTitle: '暂无操作记录' });
 
+      var activationTable = A.table([
+        { label: '时间', width: '130px', render: function (x) { return '<span class="small muted">' + fmt(x.created_at) + '</span>'; } },
+        { label: '类别', key: 'category' },
+        { label: '评价', render: function (x) { return esc((x.ratings || [x.rating]).join('、')); } },
+        { label: '积分（扣除 / 返还）', render: function (x) { return x.cycle_id ? (Number(x.points) + ' / ' + Number(x.reward_points)) : Number(x.points); } },
+        { label: '说明', render: function (x) { return esc(x.detail || x.review_note || ''); } },
+        { label: '状态', render: function (x) { return esc(x.cycle_id && x.status === 'pending' ? '本轮待自动返还' : ({ pending: '待审核', approved: '已自动返还', rejected: '已驳回' })[x.status] || x.status); } },
+        {
+          label: '审核操作',
+          render: function (x) {
+            if (x.status !== 'pending' || x.cycle_id || !A.can('members', 'write')) return '';
+            return '<button type="button" class="btn btn-sm btn-primary" data-activation-decision="approved" data-activation-id="' + Number(x.id) + '">批准并发放</button> ' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-activation-decision="rejected" data-activation-id="' + Number(x.id) + '">驳回</button>';
+          }
+        }
+      ], activationRequests, { emptyTitle: '暂无激活赠送申请' });
+
       var body = head +
         '<div class="detail-cols">' +
         '<div><h4 class="detail-title">活跃值明细</h4>' + pointsTable + '</div>' +
         '<div><h4 class="detail-title">操作记录</h4>' + actionTable + '</div>' +
-        '</div>';
+        '</div>' +
+        '<div style="margin-top:16px"><h4 class="detail-title">激活赠送申请</h4>' + activationTable + '</div>';
 
       var m = A.modal({
         title: '会员详情',
@@ -174,6 +193,21 @@
           { label: '重置密码', onClick: function (close) { close(); resetPwdModal(mem, onDone); } },
           { label: '编辑资料', className: 'btn-primary', onClick: function (close) { close(); editModal(mem, function () { detailModal(id, onDone); }); } }
         ]
+      });
+      m.body.querySelectorAll('[data-activation-decision]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var requestId = Number(button.getAttribute('data-activation-id'));
+          var decision = button.getAttribute('data-activation-decision');
+          var request = activationRequests.find(function (item) { return Number(item.id) === requestId; });
+          var actionText = decision === 'approved' ? '批准并发放申请积分' : '驳回申请';
+          A.confirm('确定' + actionText + '（' + (request ? request.points : 0) + '）？', decision !== 'approved').then(function (confirmed) {
+            if (!confirmed) return;
+            A.api('POST', '/api/members/' + mem.id + '/activation-requests/' + requestId + '/review', { decision: decision }).then(function (result) {
+              A.toast(decision === 'approved' ? '审核通过，已发放 ' + result.request.balance + ' 活跃值' : '申请已驳回', 'ok');
+              detailModal(id, onDone);
+            }).catch(function (e) { A.toast(e.message, 'err'); });
+          });
+        });
       });
     }).catch(function (e) { A.toast(e.message, 'err'); });
   }
@@ -213,6 +247,62 @@
     });
   }
 
+  function inviteModal() {
+    var modal = A.modal({
+      title: '邀请码管理',
+      wide: true,
+      body: '<div class="panel-body">正在加载邀请码…</div>',
+      buttons: [{ label: '关闭' }]
+    });
+
+    function render() {
+      A.api('GET', '/api/invites').then(function (result) {
+        var canWrite = result.permissions && result.permissions.write;
+        var rows = (result.items || []).map(function (item) {
+          var status = item.status === 'available' ? '未使用' : item.status === 'used' ? '已使用' : '已撤销';
+          var user = item.used_by ? '会员 #' + item.used_by : '—';
+          return '<tr><td><code>' + esc(item.code) + '</code></td><td>' + status + '</td><td>' + user +
+            '</td><td>' + fmt(item.created_at) + '</td><td>' +
+            (canWrite && item.status === 'available'
+              ? '<button class="link-btn danger" type="button" data-revoke-invite="' + Number(item.id) + '">撤销</button>'
+              : '—') + '</td></tr>';
+        }).join('');
+        modal.body.innerHTML = (canWrite
+          ? '<div class="toolbar"><label>生成数量 <input id="inviteCount" type="number" min="1" max="50" value="1"></label>' +
+            '<button class="btn btn-primary btn-sm" type="button" data-create-invites>生成邀请码</button></div>'
+          : '<p class="small muted">当前账号仅可查看邀请码。</p>') +
+          '<div class="table-wrap"><table class="mini-table"><thead><tr><th>邀请码</th><th>状态</th><th>使用者</th><th>创建时间</th><th>操作</th></tr></thead>' +
+          '<tbody>' + (rows || '<tr><td colspan="5">暂无邀请码</td></tr>') + '</tbody></table></div>';
+      }).catch(function (error) {
+        modal.body.innerHTML = '<div class="panel-body">' + esc(error.message) + '</div>';
+      });
+    }
+
+    modal.body.addEventListener('click', function (event) {
+      var createButton = event.target.closest('[data-create-invites]');
+      if (createButton) {
+        var count = Number(modal.body.querySelector('#inviteCount').value);
+        A.api('POST', '/api/invites', { count: count }).then(function () {
+          A.toast('邀请码已生成', 'ok');
+          render();
+        }).catch(function (error) { A.toast(error.message, 'err'); });
+        return;
+      }
+      var revokeButton = event.target.closest('[data-revoke-invite]');
+      if (revokeButton) {
+        var inviteId = Number(revokeButton.getAttribute('data-revoke-invite'));
+        A.confirm('确定撤销此未使用的邀请码？', true).then(function (confirmed) {
+          if (!confirmed) return;
+          A.api('DELETE', '/api/invites/' + inviteId).then(function () {
+            A.toast('邀请码已撤销', 'ok');
+            render();
+          }).catch(function (error) { A.toast(error.message, 'err'); });
+        });
+      }
+    });
+    render();
+  }
+
   /* ---------------- 列表 ---------------- */
   var filter = { q: '', status: '' };
 
@@ -235,7 +325,7 @@
           '</div>';
 
         html += '<div class="panel"><div class="panel-head"><h2>会员列表</h2>' +
-          (canWrite ? '<button class="btn btn-primary btn-sm" id="btnNewMember">+ 新建会员</button>' : '<span class="small muted">当前账号仅可查看</span>') +
+          (canWrite ? '<div><button class="btn btn-ghost btn-sm" id="btnInviteCodes">邀请码管理</button> <button class="btn btn-primary btn-sm" id="btnNewMember">+ 新建会员</button></div>' : '<span class="small muted">当前账号仅可查看</span>') +
           '</div><div class="toolbar">' +
           '<input id="mSearch" placeholder="搜索用户名或昵称" value="' + esc(filter.q) + '">' +
           '<select id="mStatus"><option value="">全部状态</option><option value="1"' + (filter.status === '1' ? ' selected' : '') + '>正常</option><option value="0"' + (filter.status === '0' ? ' selected' : '') + '>已停用</option></select>' +
@@ -271,6 +361,7 @@
 
         if (document.getElementById('btnNewMember')) {
           document.getElementById('btnNewMember').addEventListener('click', function () { createModal(load); });
+          document.getElementById('btnInviteCodes').addEventListener('click', inviteModal);
         }
         document.getElementById('mSearchBtn').addEventListener('click', function () {
           filter.q = document.getElementById('mSearch').value.trim();

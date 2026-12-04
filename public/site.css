@@ -257,7 +257,7 @@ body.modal-open{overflow:hidden}
   .modal-pw .pw-copy li{font-size:13.5px}
   .modal-pw .pw-card{max-height:88vh;overflow:auto}
 }
-.floating-cta{position:fixed;right:22px;bottom:26px;z-index:70;background:var(--brand);color:#fff;padding:13px 20px;border-radius:999px;font-size:14px;font-weight:600;box-shadow:0 14px 34px color-mix(in srgb,var(--brand) 36%,transparent)}
+.floating-cta{position:fixed;right:22px;bottom:26px;z-index:65;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:var(--brand);color:#fff;padding:13px 20px;border-radius:999px;font-size:14px;font-weight:600;box-shadow:0 14px 34px color-mix(in srgb,var(--brand) 36%,transparent)}
 .floating-cta:hover{background:var(--brand-dark)}
 
 /* ============ preview bar ============ */
@@ -319,7 +319,8 @@ body.modal-open{overflow:hidden}
   .footer-bottom{flex-direction:column}
   .contact-grid{grid-template-columns:1fr}
   .carousel{aspect-ratio:4/3}
-  .floating-cta{display:none}
+  .floating-cta{right:14px;bottom:18px;padding:12px 16px}
+  .app-body .floating-cta{bottom:calc(78px + env(safe-area-inset-bottom))}
 }
 /* ---------- 入口宫格（首页四个可点击模块）---------- */
 .entry-section{padding-top:8px}

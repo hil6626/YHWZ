@@ -56,24 +56,55 @@
   /* ---------- 注册 ---------- */
   var regForm = document.getElementById('memberRegisterForm');
   if (regForm) {
+    var captchaPrompt = $('[data-captcha-prompt]', regForm);
+    var captchaRefresh = $('[data-captcha-refresh]', regForm);
+    var captchaToken = regForm.elements.captchaToken;
+    var registerButton = regForm.querySelector('button[type="submit"]');
+
+    function loadCaptcha() {
+      registerButton.disabled = true;
+      captchaRefresh.disabled = true;
+      fetch('/api/member/registration-captcha', { credentials: 'same-origin' })
+        .then(function (res) {
+          return res.json().then(function (json) {
+            if (!res.ok || json.ok === false) throw new Error(json.error || 'Unable to load verification challenge');
+            return json;
+          });
+        })
+        .then(function (result) {
+          captchaToken.value = result.token;
+          captchaPrompt.textContent = result.prompt;
+          regForm.elements.captchaAnswer.value = '';
+          registerButton.disabled = false;
+        })
+        .catch(function (err) {
+          captchaPrompt.textContent = err.message;
+        })
+        .finally(function () { captchaRefresh.disabled = false; });
+    }
+
+    captchaRefresh.addEventListener('click', loadCaptcha);
+    loadCaptcha();
     regForm.addEventListener('submit', function (e) {
       e.preventDefault();
       if (regForm.password.value !== regForm.password2.value) {
         flash(regForm, 'The two passwords do not match');
         return;
       }
-      var btn = regForm.querySelector('button[type="submit"]');
-      btn.disabled = true;
+      registerButton.disabled = true;
       flash(regForm, 'Submitting…', true);
       post('/api/member/register', {
         username: regForm.username.value.trim(),
         nickname: regForm.nickname.value.trim(),
-        password: regForm.password.value
+        password: regForm.password.value,
+        inviteCode: regForm.inviteCode.value.trim(),
+        captchaToken: captchaToken.value,
+        captchaAnswer: regForm.captchaAnswer.value.trim()
       }).then(function () {
         location.href = '/account';
       }).catch(function (err) {
         flash(regForm, err.message);
-        btn.disabled = false;
+        loadCaptcha();
       });
     });
   }
@@ -92,11 +123,120 @@
         if (location.hash !== '#tab-' + name) history.replaceState(null, '', '#tab-' + name);
       });
     });
-    var m = /^#tab-(points|actions|settings)$/.exec(location.hash || '');
+    var m = /^#tab-(points|activation|actions|settings)$/.exec(location.hash || '');
     if (m) {
       var target = tabs.filter(function (x) { return x.getAttribute('data-tab') === m[1]; })[0];
       if (target) target.click();
     }
+  }
+
+  /* ---------- 激活类别：提交积分赠送申请 ---------- */
+  var activationForm = document.getElementById('activationGiftForm');
+  if (activationForm) {
+    var categoryInput = activationForm.elements.category;
+    var detailInput = activationForm.elements.detail;
+    var otherField = $('[data-activation-other]', activationForm);
+    var selectedRatings = [];
+    var timeId = $('[data-time-id]');
+    var timeRemaining = $('[data-time-remaining]');
+    var giftTotal = $('[data-gift-total]');
+
+    function updateGiftTotal() {
+      var unitPoints = Number(activationForm.elements.points.value);
+      var total = Number.isInteger(unitPoints) && unitPoints > 0 ? unitPoints * selectedRatings.length : 0;
+      giftTotal.textContent = 'Total debit: ' + total.toLocaleString() + ' credits';
+    }
+
+    function updateTimeId() {
+      var cycleMs = 5 * 60 * 1000;
+      var now = Date.now();
+      var remaining = Math.ceil((cycleMs - (now % cycleMs)) / 1000);
+      var minutes = Math.floor(remaining / 60);
+      var seconds = remaining % 60;
+      timeId.textContent = String(Math.floor(now / cycleMs) + 1);
+      timeRemaining.textContent = String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+    }
+
+    updateTimeId();
+    setInterval(updateTimeId, 1000);
+
+    $$('[data-activation-category]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        categoryInput.value = button.getAttribute('data-activation-category');
+        $('[data-activation-title]', activationForm).textContent = button.getAttribute('data-activation-label') || categoryInput.value;
+        selectedRatings = [];
+        detailInput.value = '';
+        activationForm.elements.points.value = '';
+        updateGiftTotal();
+        otherField.hidden = true;
+        $$('[data-activation-rating]', activationForm).forEach(function (item) {
+          item.classList.remove('is-active');
+          item.setAttribute('aria-pressed', 'false');
+        });
+        flash(activationForm, '');
+        activationForm.hidden = false;
+        $$('[data-activation-category]').forEach(function (item) {
+          item.classList.toggle('is-active', item === button);
+        });
+      });
+    });
+
+    $$('[data-activation-rating]', activationForm).forEach(function (button) {
+      button.addEventListener('click', function () {
+        var rating = button.getAttribute('data-activation-rating');
+        var selectedIndex = selectedRatings.indexOf(rating);
+        if (selectedIndex === -1) selectedRatings.push(rating);
+        else selectedRatings.splice(selectedIndex, 1);
+        $$('[data-activation-rating]', activationForm).forEach(function (item) {
+          var selected = selectedRatings.indexOf(item.getAttribute('data-activation-rating')) !== -1;
+          item.classList.toggle('is-active', selected);
+          item.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        });
+        otherField.hidden = selectedRatings.indexOf('other') === -1;
+        if (otherField.hidden) detailInput.value = '';
+        updateGiftTotal();
+      });
+    });
+
+    activationForm.elements.points.addEventListener('input', updateGiftTotal);
+
+    activationForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var unitPoints = Number(activationForm.elements.points.value);
+      if (!categoryInput.value || !selectedRatings.length) {
+        flash(activationForm, 'Choose a category and at least one rating.');
+        return;
+      }
+      if (!Number.isInteger(unitPoints) || unitPoints < 1 || unitPoints > 1000000) {
+        flash(activationForm, 'Credits per rating must be a whole number from 1 to 1,000,000.');
+        return;
+      }
+      var totalPoints = unitPoints * selectedRatings.length;
+      if (totalPoints > 1000000) {
+        flash(activationForm, 'The total debit cannot exceed 1,000,000 credits.');
+        return;
+      }
+      if (selectedRatings.indexOf('other') !== -1 && !detailInput.value.trim()) {
+        flash(activationForm, 'Add a note when selecting Other.');
+        return;
+      }
+
+      var btn = activationForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      flash(activationForm, 'Submitting your credit debit…', true);
+      post('/api/member/activation-requests', {
+        category: categoryInput.value,
+        ratings: selectedRatings,
+        unitPoints: unitPoints,
+        detail: detailInput.value.trim()
+      }).then(function (result) {
+        flash(activationForm, result.request.points + ' credits debited. TimeID ' + result.request.cycle_id + ' will settle automatically.', true);
+        setTimeout(function () { location.reload(); }, 600);
+      }).catch(function (err) {
+        flash(activationForm, err.message);
+        btn.disabled = false;
+      });
+    });
   }
 
   /* ---------- 我的：改昵称 ---------- */

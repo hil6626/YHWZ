@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="180" viewBox="0 0 600 180" role="img" aria-label="Marriott International, Hilton, Hyatt, IHG">
+  <rect width="600" height="180" rx="18" fill="#f8fafc"/>
+  <g fill="#263346" font-family="Arial, Helvetica, sans-serif" font-weight="700" text-anchor="middle">
+    <text x="75" y="83" font-size="16">Marriott</text>
+    <text x="75" y="105" font-size="13" font-weight="500">International</text>
+    <text x="225" y="99" font-size="25">Hilton</text>
+    <text x="375" y="99" font-size="25">Hyatt</text>
+    <text x="525" y="99" font-size="26">IHG</text>
+  </g>
+  <g fill="#cbd3df">
+    <circle cx="150" cy="90" r="2.5"/>
+    <circle cx="300" cy="90" r="2.5"/>
+    <circle cx="450" cy="90" r="2.5"/>
+  </g>
+</svg>
