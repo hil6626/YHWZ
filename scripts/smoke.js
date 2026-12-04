@@ -62,6 +62,13 @@ async function registrationCaptcha() {
   ok('首页仅显示一个全局 Telegram 支持浮窗',
     (home.text.match(/class="floating-cta"/g) || []).length === 1 &&
     home.text.includes('href="https://t.me/sanne1993" target="_blank" rel="noopener noreferrer">Support</a>'));
+  const visitorProbe = await fetch(BASE + '/', {
+    headers: {
+      Accept: 'text/html',
+      'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+    }
+  });
+  ok('访客页面访问记录探针成功', visitorProbe.status === 200);
   const supportDefault = await req('GET', '/support');
   ok('Support 默认跳转到外部站点',
     supportDefault.status === 302 && supportDefault.res.headers.get('location') === 'https://ylclub.mystrikingly.com/');
@@ -104,10 +111,19 @@ async function registrationCaptcha() {
   ok('会话有效并可读取权限', me.status === 200 && me.json.admin.role === 'super');
   const noCsrf = await fetch(BASE + '/api/pages', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: '{}' });
   ok('缺少 X-Requested-With 的写请求被拒绝', noCsrf.status === 403);
+  const visitorLogs = await req('GET', '/api/visitors?limit=10', { cookie });
+  const visitor = (visitorLogs.json.items || []).find((item) => item.path === '/');
+  ok('管理员可查看访客 IP 和设备识别结果',
+    visitorLogs.status === 200 && visitor && visitor.ip && visitor.device_type === 'Mobile' &&
+    visitor.os === 'iOS' && visitor.browser === 'Safari' && visitor.member_id === null);
+  const visitorLogsAnon = await req('GET', '/api/visitors');
+  ok('未登录不能读取访客 IP 记录', visitorLogsAnon.status === 401);
 
   const editorLogin = await req('POST', '/api/auth/login', { body: { username: 'editor', password: 'editor123456' } });
   const editorCookie = cookieFrom(editorLogin.res);
   ok('编辑账号登录成功', editorLogin.status === 200 && !!editorCookie);
+  const editorVisitorLogs = await req('GET', '/api/visitors?limit=1', { cookie: editorCookie });
+  ok('内容编辑账号可查看访客访问记录', editorVisitorLogs.status === 200);
   const editorAdmin = await req('GET', '/api/admins', { cookie: editorCookie });
   ok('编辑无管理员权限 403', editorAdmin.status === 403);
   const editorSettings = await req('PUT', '/api/settings', { cookie: editorCookie, body: { site_name: 'HACK' } });
@@ -321,8 +337,12 @@ async function registrationCaptcha() {
   ok('未登录读取会员列表 401', noPermUsers.status === 401);
 
   const memberDetail = await req('GET', `/api/members/${memberId}`, { cookie });
-  ok('后台会员详情可查看多选评价申请', memberDetail.status === 200 && memberDetail.json.activationRequests.some((r) =>
-    r.id === activation.json.request.id && r.ratings.join(',') === '一般,很棒,其他' && r.reward_points === 60));
+  const giftHistory = memberDetail.json.activationRequests.find((r) => r.id === activation.json.request.id);
+  ok('后台会员详情可查看多选评价申请', memberDetail.status === 200 && giftHistory &&
+    giftHistory.ratings.join(',') === '一般,很棒,其他' && giftHistory.reward_points === 60);
+  ok('后台赠送记录包含期号、评价数量和积分总额',
+    giftHistory && giftHistory.cycle_id === activation.json.request.cycle_id &&
+    giftHistory.unit_points === 10 && giftHistory.ratings.length === 3 && giftHistory.points === 30);
   const adminReviewGift = await req('POST', `/api/members/${memberId}/activation-requests/${activation.json.request.id}/review`, {
     cookie, body: { decision: 'approved' }
   });

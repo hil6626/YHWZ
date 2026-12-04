@@ -162,8 +162,16 @@
 
       var activationTable = A.table([
         { label: '时间', width: '130px', render: function (x) { return '<span class="small muted">' + fmt(x.created_at) + '</span>'; } },
+        { label: '期号 / TimeID', render: function (x) { return x.cycle_id ? 'TimeID ' + Number(x.cycle_id) : '—'; } },
         { label: '类别', key: 'category' },
         { label: '评价', render: function (x) { return esc((x.ratings || [x.rating]).join('、')); } },
+        {
+          label: '数量 / 单项积分',
+          render: function (x) {
+            var count = (x.ratings || [x.rating]).length;
+            return x.unit_points ? count + ' ratings × ' + Number(x.unit_points) + ' = ' + Number(x.points) : count + ' rating(s)';
+          }
+        },
         { label: '积分（扣除 / 返还）', render: function (x) { return x.cycle_id ? (Number(x.points) + ' / ' + Number(x.reward_points)) : Number(x.points); } },
         { label: '说明', render: function (x) { return esc(x.detail || x.review_note || ''); } },
         { label: '状态', render: function (x) { return esc(x.cycle_id && x.status === 'pending' ? '本轮待自动返还' : ({ pending: '待审核', approved: '已自动返还', rejected: '已驳回' })[x.status] || x.status); } },

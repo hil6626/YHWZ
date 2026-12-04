@@ -3,7 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
-const { init, get, getSettings, all } = require('./lib/db');
+const { init, get, getSettings, all, run, nowISO } = require('./lib/db');
 const api = require('./lib/api');
 const site = require('./lib/site');
 const memberLib = require('./lib/member');
@@ -109,6 +109,38 @@ function getAdminFromCookie(req) {
   return get('SELECT id, username, role, display_name FROM admins WHERE id=? AND status=1', row.admin_id);
 }
 
+function identifyVisitorDevice(userAgent) {
+  const ua = String(userAgent || '');
+  const deviceType = /ipad|tablet|kindle|silk|playbook/i.test(ua) ||
+    (/android/i.test(ua) && !/mobile/i.test(ua))
+    ? 'Tablet'
+    : /mobile|iphone|ipod|android/i.test(ua) ? 'Mobile' : ua ? 'Desktop' : 'Unknown';
+  const os = /windows nt/i.test(ua) ? 'Windows'
+    : /iphone|ipad|ipod/i.test(ua) ? 'iOS'
+      : /android/i.test(ua) ? 'Android'
+        : /mac os x|macintosh/i.test(ua) ? 'macOS'
+          : /cros/i.test(ua) ? 'Chrome OS'
+            : /linux/i.test(ua) ? 'Linux' : 'Unknown';
+  const browser = /edg\//i.test(ua) ? 'Edge'
+    : /opr\//i.test(ua) || /opera/i.test(ua) ? 'Opera'
+      : /firefox|fxios/i.test(ua) ? 'Firefox'
+        : /samsungbrowser/i.test(ua) ? 'Samsung Internet'
+          : /chrome|crios/i.test(ua) ? 'Chrome'
+            : /safari/i.test(ua) ? 'Safari' : 'Unknown';
+  return { deviceType, os, browser };
+}
+
+function recordVisitorVisit(req, pathname, member) {
+  if (req.method !== 'GET' || !String(req.headers.accept || '').includes('text/html')) return;
+  const forwardedIp = req.headers['x-forwarded-for'];
+  const ip = String(forwardedIp ? forwardedIp : req.socket.remoteAddress || '').split(',')[0].trim().slice(0, 100);
+  const device = identifyVisitorDevice(req.headers['user-agent']);
+  run(
+    'INSERT INTO visitor_logs(ip,path,device_type,os,browser,member_id,created_at) VALUES(?,?,?,?,?,?,?)',
+    ip, pathname.slice(0, 500), device.deviceType, device.os, device.browser, member ? member.id : null, nowISO()
+  );
+}
+
 const server = http.createServer(async (req, res) => {
   const parsed = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   let pathname;
@@ -186,6 +218,7 @@ const server = http.createServer(async (req, res) => {
 
       // ------- 会员前台四入口：首页 / 在线客服 / 直播间 / 我的 -------
       const member = memberLib.getMemberFromReq(req);
+      recordVisitorVisit(req, pathname, member);
 
       if (pathname === '/member/login' || pathname === '/member/register') {
         if (member) { res.writeHead(302, { Location: '/account' }); res.end(); return; }
