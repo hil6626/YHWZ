@@ -1,0 +1,10 @@
+node_modules
+data/*.db
+data/*.db-*
+data/uploads/*
+!data/uploads/seed
+_shots
+_ref
+*.log
+.git
+.vscode

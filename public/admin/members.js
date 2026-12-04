@@ -1,0 +1,315 @@
+/* 友见 CMS · 会员管理：列表、详情、资料、活跃值调整、重置密码 */
+(function (A) {
+  'use strict';
+  var esc = A.esc;
+
+  function fmt(iso) {
+    return String(iso || '').slice(0, 16).replace('T', ' ') || '-';
+  }
+
+  function statusBadge(m) {
+    return Number(m.status)
+      ? '<span class="badge ok">正常</span>'
+      : '<span class="badge">已停用</span>';
+  }
+
+  /* ---------------- 调整活跃值 ---------------- */
+  function adjustModal(member, onDone) {
+    var html = '' +
+      '<div class="member-adj-head">' +
+      '<div><b>' + esc(member.nickname || member.username) + '</b> <span class="muted small">' + esc(member.username) + ' · ' + esc(member.code || '') + '</span></div>' +
+      '<div class="member-adj-balance">当前 <b>' + member.points + '</b> 活跃值</div>' +
+      '</div>' +
+      '<div class="quick-chips" id="adjChips">' +
+      [10, 50, 100, 500, -10, -50, -100].map(function (v) {
+        return '<button type="button" class="chip" data-v="' + v + '">' + (v > 0 ? '+' : '') + v + '</button>';
+      }).join('') +
+      '</div>' +
+      '<div class="form-grid">' +
+      '<div class="field"><label>变动活跃值（正数增加，负数扣减）</label><input type="number" id="adjDelta" step="1" placeholder="例如 100 或 -50"></div>' +
+      '<div class="field"><label>变动后余额</label><input type="text" id="adjAfter" disabled value="' + member.points + '"></div>' +
+      '<div class="field full"><label>说明（会写进会员的活跃值明细）</label><input type="text" id="adjNote" placeholder="例如：活动奖励 / 客服补偿 / 违规扣减"></div>' +
+      '</div>' +
+      '<p class="small muted" style="margin:0">活跃值变动会同时写入活跃值流水与后台操作日志，会员在「我的」里立即能看到。余额不足时扣减会被拒绝。</p>';
+
+    var m = A.modal({
+      title: '调整活跃值',
+      body: html,
+      buttons: [
+        { label: '取消' },
+        {
+          label: '确认调整', className: 'btn-primary', onClick: function (close, body) {
+            var delta = Number(body.querySelector('#adjDelta').value);
+            var note = body.querySelector('#adjNote').value.trim();
+            if (!delta) { A.toast('请填写非 0 的活跃值变动', 'err'); return false; }
+            A.api('POST', '/api/members/' + member.id + '/points', { delta: delta, note: note }).then(function (r) {
+              close();
+              A.toast('已调整，当前余额 ' + r.balance, 'ok');
+              if (onDone) onDone();
+            }).catch(function (e) { A.toast(e.message, 'err'); });
+          }
+        }
+      ]
+    });
+
+    var input = m.body.querySelector('#adjDelta');
+    var after = m.body.querySelector('#adjAfter');
+    function refresh() {
+      var d = Number(input.value) || 0;
+      after.value = Number(member.points) + d;
+    }
+    input.addEventListener('input', refresh);
+    A.$$('#adjChips .chip', m.body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        input.value = Number(b.getAttribute('data-v'));
+        refresh();
+      });
+    });
+  }
+
+  /* ---------------- 重置密码 ---------------- */
+  function resetPwdModal(member, onDone) {
+    var m = A.modal({
+      title: '重置登录密码',
+      body: '<div class="form-grid"><div class="field full"><label>新密码（至少 8 位）</label>' +
+        '<input type="text" id="newMemberPwd" value="' + esc(randomPwd()) + '"></div></div>' +
+        '<p class="small muted" style="margin:0">重置后该会员在其它设备上的登录状态会立即失效，请把新密码通过其他渠道告知本人。</p>',
+      buttons: [
+        { label: '取消' },
+        {
+          label: '确认重置', className: 'btn-primary', onClick: function (close, body) {
+            var pwd = body.querySelector('#newMemberPwd').value.trim();
+            if (pwd.length < 8) { A.toast('密码至少 8 位', 'err'); return false; }
+            A.api('POST', '/api/members/' + member.id + '/password', { password: pwd }).then(function () {
+              close();
+              A.toast('密码已重置为 ' + pwd, 'ok');
+              if (onDone) onDone();
+            }).catch(function (e) { A.toast(e.message, 'err'); });
+          }
+        }
+      ]
+    });
+  }
+
+  function randomPwd() {
+    var s = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var out = '';
+    for (var i = 0; i < 10; i++) out += s[Math.floor(Math.random() * s.length)];
+    return out;
+  }
+
+  /* ---------------- 编辑资料 ---------------- */
+  function editModal(member, onDone) {
+    var html = '<div class="form-grid">' +
+      '<div class="field"><label>昵称</label><input id="edNick" value="' + esc(member.nickname || '') + '" maxlength="24"></div>' +
+      '<div class="field"><label>等级</label><input id="edLevel" type="number" min="1" max="99" value="' + member.level + '"></div>' +
+      '<div class="field full"><label>备注（仅后台可见）</label><input id="edNote" value="' + esc(member.note || '') + '" placeholder="例如：线下活动会员 / 渠道来源"></div>' +
+      '<div class="field full"><label>账号状态</label><select id="edStatus">' +
+      '<option value="1"' + (Number(member.status) ? ' selected' : '') + '>正常</option>' +
+      '<option value="0"' + (Number(member.status) ? '' : ' selected') + '>停用（禁止登录）</option>' +
+      '</select></div>' +
+      '</div>';
+    A.modal({
+      title: '编辑资料 · ' + (member.username || ''),
+      body: html,
+      buttons: [
+        { label: '取消' },
+        {
+          label: '保存', className: 'btn-primary', onClick: function (close, body) {
+            var payload = {
+              nickname: body.querySelector('#edNick').value.trim(),
+              level: Number(body.querySelector('#edLevel').value) || 1,
+              note: body.querySelector('#edNote').value.trim(),
+              status: Number(body.querySelector('#edStatus').value)
+            };
+            A.api('PUT', '/api/members/' + member.id, payload).then(function () {
+              close();
+              A.toast('资料已保存', 'ok');
+              if (onDone) onDone();
+            }).catch(function (e) { A.toast(e.message, 'err'); });
+          }
+        }
+      ]
+    });
+  }
+
+  /* ---------------- 详情 ---------------- */
+  function detailModal(id, onDone) {
+    A.api('GET', '/api/members/' + id).then(function (r) {
+      var mem = r.member;
+      var points = r.points || [];
+      var actions = r.actions || [];
+      var head = '<div class="member-detail-head">' +
+        '<div class="member-detail-avatar">' + esc((mem.nickname || mem.username).slice(0, 1)) + '</div>' +
+        '<div style="flex:1"><h3 style="margin:0 0 4px">' + esc(mem.nickname || mem.username) + ' ' + statusBadge(mem) + '</h3>' +
+        '<div class="small muted">' + esc(mem.username) + ' · ' + esc(mem.code) + ' · Lv.' + mem.level + ' · 注册 ' + fmt(mem.created_at) + '</div></div>' +
+        '<div class="member-detail-points"><b>' + mem.points + '</b><span>活跃值</span></div>' +
+        '</div>';
+
+      var pointsTable = A.table([
+        { label: '时间', width: '130px', render: function (x) { return '<span class="small muted">' + fmt(x.created_at) + '</span>'; } },
+        { label: '变动', width: '80px', render: function (x) { return '<b class="' + (x.delta > 0 ? 'plus' : 'minus') + '">' + (x.delta > 0 ? '+' : '') + x.delta + '</b>'; } },
+        { label: '余额', width: '80px', key: 'balance_after' },
+        { label: '说明', render: function (x) { return esc(x.note) + '<div class="small muted">' + esc(x.operator || '') + '</div>'; } }
+      ], points, { emptyTitle: '暂无活跃值记录' });
+
+      var actionTable = A.table([
+        { label: '时间', width: '130px', render: function (x) { return '<span class="small muted">' + fmt(x.created_at) + '</span>'; } },
+        { label: '操作', width: '110px', key: 'action' },
+        { label: '说明', render: function (x) { return esc(x.detail) + '<div class="small muted">' + esc(x.ip || '') + '</div>'; } }
+      ], actions, { emptyTitle: '暂无操作记录' });
+
+      var body = head +
+        '<div class="detail-cols">' +
+        '<div><h4 class="detail-title">活跃值明细</h4>' + pointsTable + '</div>' +
+        '<div><h4 class="detail-title">操作记录</h4>' + actionTable + '</div>' +
+        '</div>';
+
+      var m = A.modal({
+        title: '会员详情',
+        wide: true,
+        body: body,
+        buttons: [
+          { label: '调整活跃值', onClick: function (close) { close(); adjustModal(mem, function () { detailModal(id, onDone); }); }, keepOpen: false },
+          { label: '重置密码', onClick: function (close) { close(); resetPwdModal(mem, onDone); } },
+          { label: '编辑资料', className: 'btn-primary', onClick: function (close) { close(); editModal(mem, function () { detailModal(id, onDone); }); } }
+        ]
+      });
+    }).catch(function (e) { A.toast(e.message, 'err'); });
+  }
+
+  /* ---------------- 新建 ---------------- */
+  function createModal(onDone) {
+    A.modal({
+      title: '新建会员',
+      body: '<div class="form-grid">' +
+        '<div class="field"><label>用户名（4-20 位字母/数字/下划线）</label><input id="newU" autocomplete="off"></div>' +
+        '<div class="field"><label>昵称</label><input id="newN" maxlength="24"></div>' +
+        '<div class="field"><label>初始密码（至少 8 位）</label><input id="newP" value="' + esc(randomPwd()) + '"></div>' +
+        '<div class="field"><label>等级</label><input id="newL" type="number" min="1" max="99" value="1"></div>' +
+        '<div class="field"><label>初始活跃值</label><input id="newPts" type="number" step="1" value="0"></div>' +
+        '<div class="field"><label>备注</label><input id="newNote" placeholder="仅后台可见"></div>' +
+        '</div>',
+      buttons: [
+        { label: '取消' },
+        {
+          label: '创建', className: 'btn-primary', onClick: function (close, body) {
+            var payload = {
+              username: body.querySelector('#newU').value.trim(),
+              nickname: body.querySelector('#newN').value.trim(),
+              password: body.querySelector('#newP').value,
+              level: Number(body.querySelector('#newL').value) || 1,
+              points: Number(body.querySelector('#newPts').value) || 0,
+              note: body.querySelector('#newNote').value.trim()
+            };
+            A.api('POST', '/api/members', payload).then(function () {
+              close();
+              A.toast('会员已创建', 'ok');
+              if (onDone) onDone();
+            }).catch(function (e) { A.toast(e.message, 'err'); });
+          }
+        }
+      ]
+    });
+  }
+
+  /* ---------------- 列表 ---------------- */
+  var filter = { q: '', status: '' };
+
+  A.route('members', function (params, root) {
+    A.setHeader('会员管理', '会员账号、等级与活跃值；活跃值只能由管理员调整，不涉及充值提现');
+    A.renderTopbarActions('');
+
+    function load() {
+      var qs = [];
+      if (filter.q) qs.push('q=' + encodeURIComponent(filter.q));
+      if (filter.status !== '') qs.push('status=' + filter.status);
+      A.api('GET', '/api/members' + (qs.length ? '?' + qs.join('&') : '')).then(function (r) {
+        var canWrite = r.permissions && r.permissions.write;
+        var rows = r.items || [];
+
+        var html = '<div class="stat-grid stat-grid-3">' +
+          '<div class="stat-card"><div class="label">会员总数</div><div class="value">' + r.summary.total + '</div><div class="foot">含已停用账号</div></div>' +
+          '<div class="stat-card"><div class="label">活跃值总量</div><div class="value">' + r.summary.points + '</div><div class="foot">全站会员活跃值合计</div></div>' +
+          '<div class="stat-card"><div class="label">筛选结果</div><div class="value">' + rows.length + '</div><div class="foot">按当前条件匹配</div></div>' +
+          '</div>';
+
+        html += '<div class="panel"><div class="panel-head"><h2>会员列表</h2>' +
+          (canWrite ? '<button class="btn btn-primary btn-sm" id="btnNewMember">+ 新建会员</button>' : '<span class="small muted">当前账号仅可查看</span>') +
+          '</div><div class="toolbar">' +
+          '<input id="mSearch" placeholder="搜索用户名或昵称" value="' + esc(filter.q) + '">' +
+          '<select id="mStatus"><option value="">全部状态</option><option value="1"' + (filter.status === '1' ? ' selected' : '') + '>正常</option><option value="0"' + (filter.status === '0' ? ' selected' : '') + '>已停用</option></select>' +
+          '<button class="btn btn-ghost btn-sm" id="mSearchBtn">查询</button>' +
+          '</div>';
+
+        html += A.table([
+          { label: '会员', render: function (m) { return '<a href="javascript:void(0)" class="cell-title" data-detail="' + m.id + '">' + esc(m.nickname || m.username) + '</a><div class="cell-sub">' + esc(m.username) + ' · ' + esc(m.code) + '</div>'; } },
+          { label: '等级', width: '70px', render: function (m) { return 'Lv.' + m.level; } },
+          { label: '活跃值', width: '90px', render: function (m) { return '<b>' + m.points + '</b>'; } },
+          { label: '状态', width: '80px', render: statusBadge },
+          { label: '注册时间', width: '130px', render: function (m) { return '<span class="small muted">' + fmt(m.created_at) + '</span>'; } },
+          { label: '最后登录', width: '130px', render: function (m) { return '<span class="small muted">' + fmt(m.last_login_at) + '</span>'; } },
+          {
+            label: '操作', width: '250px', render: function (m) {
+              var ops = '<button class="link-btn" data-detail="' + m.id + '">详情</button>' +
+                '<button class="link-btn" data-points="' + m.id + '">调整活跃值</button>';
+              if (canWrite) {
+                ops += '<button class="link-btn" data-edit="' + m.id + '">编辑</button>' +
+                  '<button class="link-btn" data-pwd="' + m.id + '">重置密码</button>' +
+                  '<button class="link-btn danger" data-del="' + m.id + '">删除</button>';
+              }
+              return ops;
+            }
+          }
+        ], rows, { emptyTitle: '还没有会员', emptyDesc: '注册开放时，访客可在前台自助注册；也可以在这里手动创建。' });
+
+        html += '</div>';
+        root.innerHTML = html;
+
+        var byId = {};
+        rows.forEach(function (m) { byId[m.id] = m; });
+
+        if (document.getElementById('btnNewMember')) {
+          document.getElementById('btnNewMember').addEventListener('click', function () { createModal(load); });
+        }
+        document.getElementById('mSearchBtn').addEventListener('click', function () {
+          filter.q = document.getElementById('mSearch').value.trim();
+          filter.status = document.getElementById('mStatus').value;
+          load();
+        });
+        document.getElementById('mSearch').addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') document.getElementById('mSearchBtn').click();
+        });
+
+        A.$$('[data-detail]', root).forEach(function (b) {
+          b.addEventListener('click', function () { detailModal(Number(b.getAttribute('data-detail')), load); });
+        });
+        A.$$('[data-points]', root).forEach(function (b) {
+          b.addEventListener('click', function () { adjustModal(byId[b.getAttribute('data-points')], load); });
+        });
+        A.$$('[data-edit]', root).forEach(function (b) {
+          b.addEventListener('click', function () { editModal(byId[b.getAttribute('data-edit')], load); });
+        });
+        A.$$('[data-pwd]', root).forEach(function (b) {
+          b.addEventListener('click', function () { resetPwdModal(byId[b.getAttribute('data-pwd')], load); });
+        });
+        A.$$('[data-del]', root).forEach(function (b) {
+          b.addEventListener('click', function () {
+            var m = byId[b.getAttribute('data-del')];
+            A.confirm('删除会员「' + (m.nickname || m.username) + '」？其活跃值流水与操作记录会一并删除，不可恢复。', true).then(function (ok) {
+              if (!ok) return;
+              A.api('DELETE', '/api/members/' + m.id).then(function () {
+                A.toast('已删除', 'ok');
+                load();
+              }).catch(function (e) { A.toast(e.message, 'err'); });
+            });
+          });
+        });
+      }).catch(function (e) {
+        root.innerHTML = '<div class="panel"><div class="panel-body">' + esc(e.message) + '</div></div>';
+      });
+    }
+
+    load();
+  });
+})(window.Admin);

@@ -1,0 +1,182 @@
+/* 会员前台：四入口外壳（首页 / 在线客服 / 直播间 / 我的）
+   移动优先，桌面居中 680px，底部固定 Tab 栏。 */
+
+.app-body {
+  margin: 0;
+  background: #f4f6fa;
+  color: #16202e;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+
+/* ---------- 顶部 ---------- */
+.app-header {
+  position: sticky; top: 0; z-index: 20;
+  background: rgba(255, 255, 255, .92);
+  backdrop-filter: saturate(160%) blur(12px);
+  border-bottom: 1px solid #e6eaf2;
+  padding-top: env(safe-area-inset-top);
+}
+.app-header-inner {
+  max-width: 680px; margin: 0 auto; padding: 10px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.app-logo { display: flex; align-items: center; gap: 8px; text-decoration: none; color: #16202e; font-size: 15px; }
+.app-logo img { height: 26px; width: auto; display: block; }
+.app-logo .logo-mark {
+  width: 26px; height: 26px; border-radius: 8px;
+  background: var(--brand, #1a56ff); color: #fff;
+  display: grid; place-items: center; font-size: 14px; font-weight: 700;
+}
+.app-user { display: flex; align-items: center; gap: 8px; text-decoration: none; color: #16202e; font-size: 14px; }
+.app-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--brand, #1a56ff); color: #fff;
+  display: grid; place-items: center; font-size: 13px; font-weight: 600;
+}
+.app-user-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 主体 ---------- */
+.app-main { max-width: 680px; margin: 0 auto; padding: 14px 16px 24px; min-height: calc(100vh - 140px); }
+
+/* ---------- 底部 Tab ---------- */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: flex; background: #fff;
+  border-top: 1px solid #e6eaf2;
+  padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+  box-shadow: 0 -2px 12px rgba(16, 24, 40, .04);
+}
+.tabbar-item {
+  flex: 1; text-align: center; text-decoration: none;
+  color: #7b8698; font-size: 11px; line-height: 1.5;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 48px; padding: 2px 0;
+}
+.tabbar-icon { font-size: 19px; line-height: 1; display: block; }
+.tabbar-icon svg { width: 23px; height: 23px; display: block; }
+.tabbar-item.is-active { color: var(--brand, #1a56ff); font-weight: 600; }
+
+/* ---------- 登录 / 注册 ---------- */
+.auth-wrap { display: grid; place-items: center; min-height: calc(100vh - 220px); }
+.auth-card {
+  width: 100%; max-width: 380px; background: #fff; border-radius: 16px;
+  padding: 26px 22px; box-shadow: 0 10px 30px rgba(16, 24, 40, .08);
+}
+.auth-card h1 { margin: 0 0 6px; font-size: 22px; }
+.auth-sub { margin: 0 0 18px; color: #667085; font-size: 13px; }
+.auth-form { display: flex; flex-direction: column; gap: 12px; }
+.auth-form label { font-size: 13px; color: #344054; display: flex; flex-direction: column; gap: 6px; }
+.auth-form input {
+  height: 42px; border: 1px solid #d8dee9; border-radius: 10px;
+  padding: 0 12px; font-size: 14px; outline: none; background: #fbfcfe;
+}
+.auth-form input:focus { border-color: var(--brand, #1a56ff); background: #fff; }
+.auth-msg { min-height: 18px; margin: 0; font-size: 12.5px; color: #d92d20; }
+.auth-alt { margin: 14px 0 0; font-size: 13px; color: #667085; text-align: center; }
+.auth-alt a { color: var(--brand, #1a56ff); text-decoration: none; }
+.auth-note { margin: 16px 0 0; font-size: 11.5px; line-height: 1.6; color: #98a2b3; }
+
+/* ---------- 我的 ---------- */
+.profile-card {
+  display: flex; align-items: center; gap: 14px;
+  background: linear-gradient(135deg, var(--brand, #1a56ff), color-mix(in srgb, var(--brand, #1a56ff) 60%, #fff));
+  color: #fff; border-radius: 16px; padding: 18px;
+  box-shadow: 0 10px 24px rgba(31, 94, 255, .22);
+}
+.profile-avatar {
+  width: 52px; height: 52px; border-radius: 50%;
+  background: rgba(255, 255, 255, .22); display: grid; place-items: center;
+  font-size: 22px; font-weight: 700;
+}
+.profile-meta h1 { margin: 0; font-size: 18px; }
+.profile-sub { margin: 4px 0 0; font-size: 12px; opacity: .88; }
+.profile-points { margin: 8px 0 0; display: flex; align-items: baseline; gap: 6px; }
+.profile-points b { font-size: 26px; line-height: 1; }
+.profile-points span { font-size: 12px; opacity: .88; }
+
+.account-notice {
+  margin: 12px 0 0; padding: 10px 12px; border-radius: 10px;
+  background: #eef4ff; color: #3557a6; font-size: 12px; line-height: 1.6;
+}
+
+.account-tabs { display: flex; gap: 8px; margin: 16px 0 10px; }
+.account-tab {
+  flex: 1; height: 36px; border-radius: 10px; border: 1px solid #e2e8f0;
+  background: #fff; color: #475467; font-size: 13px; cursor: pointer;
+}
+.account-tab.is-active { background: var(--brand, #1a56ff); border-color: transparent; color: #fff; font-weight: 600; }
+
+.account-panel { display: none; background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 4px 14px rgba(16, 24, 40, .05); }
+.account-panel.is-active { display: block; }
+.panel-title { font-size: 12px; color: #98a2b3; margin-bottom: 10px; }
+
+.table-wrap { overflow-x: auto; }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.mini-table th { text-align: left; color: #98a2b3; font-weight: 500; padding: 8px 6px; border-bottom: 1px solid #eef1f6; white-space: nowrap; }
+.mini-table td { padding: 9px 6px; border-bottom: 1px solid #f5f7fa; vertical-align: top; }
+.mini-table tr:last-child td { border-bottom: 0; }
+.pl-time { color: #98a2b3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pl-delta { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pl-delta.is-plus { color: #12a150; }
+.pl-delta.is-minus { color: #d92d20; }
+.pl-balance { font-variant-numeric: tabular-nums; color: #475467; }
+.pl-note { color: #475467; }
+.pl-op { display: block; font-size: 11px; color: #b0b8c6; }
+.pl-empty { text-align: center; color: #98a2b3; padding: 18px 0; }
+
+.set-form { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px dashed #e6eaf2; }
+.set-form label { font-size: 12.5px; color: #475467; display: flex; flex-direction: column; gap: 6px; }
+.set-form input {
+  height: 38px; border: 1px solid #d8dee9; border-radius: 9px; padding: 0 11px;
+  font-size: 13.5px; outline: none; background: #fbfcfe;
+}
+.set-form input:disabled { background: #f2f4f7; color: #98a2b3; }
+.set-form .btn { align-self: flex-start; }
+
+/* ---------- 嵌入页（客服 / 直播）---------- */
+.embed-wrap { height: calc(100vh - 150px); background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 14px rgba(16, 24, 40, .05); }
+.embed-frame { width: 100%; height: 100%; border: 0; display: block; }
+.embed-empty { display: grid; place-items: center; min-height: calc(100vh - 200px); }
+.embed-empty-card { background: #fff; border-radius: 16px; padding: 26px 22px; max-width: 360px; text-align: center; box-shadow: 0 10px 30px rgba(16, 24, 40, .08); }
+.embed-empty-card h2 { margin: 0 0 8px; font-size: 18px; }
+.embed-empty-card p { margin: 0 0 10px; font-size: 13px; color: #667085; line-height: 1.65; }
+.embed-empty-card .btn { margin-top: 8px; }
+
+/* ---------- 通用按钮（会员页独立于 site.css 时也能用）---------- */
+.app-body .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid transparent;
+  font-size: 13.5px; text-decoration: none; cursor: pointer; background: #eef1f6; color: #344054;
+}
+.app-body .btn-primary { background: var(--brand, #1a56ff); color: #fff; }
+.app-body .btn-ghost { background: #fff; border-color: #d8dee9; color: #344054; }
+.app-body .btn-block { width: 100%; height: 44px; font-size: 15px; }
+.app-body .btn-sm { height: 32px; padding: 0 12px; font-size: 12.5px; }
+
+/* ---------- 轻提示 ---------- */
+.member-toast {
+  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+  background: rgba(22, 32, 46, .92); color: #fff; font-size: 13px;
+  padding: 9px 16px; border-radius: 999px; z-index: 99; max-width: 80vw;
+  box-shadow: 0 8px 20px rgba(16, 24, 40, .18);
+}
+
+/* ---------- 手机宽度下的细化调整 ---------- */
+@media (max-width: 640px) {
+  .entry-grid.entry-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 触屏设备：输入框字号 ≥16px，避免 iOS 聚焦时整页放大 */
+@media (hover: none), (max-width: 640px) {
+  .auth-form input,
+  .set-form input,
+  .auth-form .btn-block { font-size: 16px; }
+  .auth-form input,
+  .set-form input { height: 46px; }
+  .set-form input:disabled { height: 46px; }
+  .account-tab { min-height: 44px; }
+  .app-body .btn-sm { height: 36px; font-size: 13px; }
+  .app-main { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}

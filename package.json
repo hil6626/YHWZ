@@ -1,0 +1,15 @@
+{
+  "name": "youjian-cms",
+  "version": "2.0.0",
+  "private": true,
+  "description": "友见官网 + 内容管理系统（前台展示 / 后台管理 / SQLite / 媒体库 / 发布与回滚）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node scripts/reset.js",
+    "smoke": "node scripts/smoke.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

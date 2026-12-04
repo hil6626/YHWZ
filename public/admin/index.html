@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PW Club · 内容管理后台</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/admin/app.css">
+</head>
+<body>
+
+<!-- 登录 -->
+<section class="login-screen" id="loginScreen">
+  <div class="login-brand">
+    <div class="login-brand-inner">
+      <div class="brand-logo"><span class="brand-mark">PW</span><span>PW Club</span></div>
+      <h1>内容管理后台</h1>
+      <p>页面、栏目、图片、视频、组件与发布，一处管理。</p>
+      <ul class="login-points">
+        <li><b>可视化页面</b>拖拽式区块编排，改完即预览</li>
+        <li><b>草稿 / 发布</b>前台与后台内容隔离，确认后生效</li>
+        <li><b>版本回滚</b>每次发布留档，可一键回到旧版本</li>
+      </ul>
+    </div>
+    <div class="login-glow"></div>
+  </div>
+  <div class="login-form-side">
+    <form class="login-card" id="loginForm" autocomplete="off">
+      <h2>管理员登录</h2>
+      <p class="login-sub">请使用后台分配的账号登录</p>
+      <label class="login-field">
+        <span>账号</span>
+        <input type="text" id="loginUser" name="username" placeholder="请输入账号" required autocomplete="username">
+      </label>
+      <label class="login-field">
+        <span>密码</span>
+        <input type="password" id="loginPass" name="password" placeholder="请输入密码" required autocomplete="current-password">
+      </label>
+      <p class="login-error" id="loginError"></p>
+      <button class="btn btn-primary btn-block" type="submit" id="loginBtn">登 录</button>
+      <p class="login-hint">演示账号：admin / admin123456</p>
+    </form>
+  </div>
+</section>
+
+<!-- 后台 -->
+<div class="app" id="app" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-mark">PW</span>
+      <div>
+        <strong id="brandName">PW Club</strong>
+        <small>内容管理系统</small>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav"></nav>
+    <div class="sidebar-foot">
+      <a href="/" target="_blank" rel="noopener">查看前台 ↗</a>
+      <span id="versionText">v2.2.1</span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn menu-btn" id="menuBtn" aria-label="菜单">☰</button>
+        <div>
+          <h1 id="viewTitle">工作台</h1>
+          <p id="viewSub" class="topbar-sub"></p>
+        </div>
+      </div>
+      <div class="topbar-actions" id="topbarActions"></div>
+      <div class="user-chip" id="userChip">
+        <span class="avatar" id="avatarText">A</span>
+        <div class="user-meta">
+          <strong id="userName">admin</strong>
+          <small id="userRole">超级管理员</small>
+        </div>
+        <div class="user-menu" id="userMenu" hidden>
+          <button data-action="password">修改密码</button>
+          <button data-action="logout">退出登录</button>
+        </div>
+      </div>
+    </header>
+    <main class="view" id="view"></main>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+<div id="modalRoot"></div>
+
+<script src="/admin/core.js"></script>
+<script src="/admin/pages.js"></script>
+<script src="/admin/content.js"></script>
+<script src="/admin/members.js"></script>
+<script src="/admin/boot.js"></script>
+</body>
+</html>
